@@ -8,7 +8,7 @@ const REFRESH_COOKIE = 'tm_refresh';
 const REFRESH_MAX_AGE = 60 * 60 * 24 * 60;
 const USER_CACHE_MS = 5 * 60 * 1000;
 
-export const isHosted = Boolean(process.env.VERCEL);
+export const isHosted = Boolean(process.env.HOSTED);
 export const isCloud = Boolean(SUPABASE_URL && SUPABASE_KEY);
 
 const userCache = new Map();

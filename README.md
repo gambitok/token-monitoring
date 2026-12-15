@@ -5,7 +5,7 @@ Minimal portfolio monitor for spot tokens. It uses Binance Spot prices for USDT 
 It runs in one of two modes:
 
 - **Local**: no login, data in `data/assets.json`.
-- **Online** (Vercel): sign in with email and password, data in Supabase. Works on a phone.
+- **Online** (Cloudflare): sign in with email and password, data in Supabase. Works on a phone.
 
 ## Features
 
@@ -90,21 +90,28 @@ If the current Binance Spot price is inside the range, the app shows `BUY ALLOWE
 
 All active `BUY ALLOWED` targets are also shown on the main screen.
 
-Buy Signal cards also show the selected period low/high price. The default period is `Day`; available options are `Day`, `Week`, `Month`, and `Year`.
+Buy Signal cards also show the selected period low/high price. The default period is `Week`; available options are `Day`, `Week`, `Month`, and `Year`.
 
 ## Deployment
 
-The online version runs on Vercel. Login and data use the same Supabase project as PDR tests, so the account is the same too.
+The online version runs on Cloudflare Workers, with login and data in its own Supabase project.
 
-1. Supabase → project `pdr-tests` → SQL Editor → paste `supabase/schema.sql` → Run.
-2. vercel.com → Add New → Project → import the GitHub repository. Leave the build settings as they are.
-3. In the same form add two Environment Variables. The values are in `app/config.js` of the PDR project:
-   - `SUPABASE_URL`: the `supabaseUrl` value
-   - `SUPABASE_KEY`: the `supabaseKey` value (publishable key, never the secret one)
-4. Deploy. Every later push to `main` deploys automatically.
-5. Move the data: in the local app `Account` → `Export`, then on the website `Account` → `Import`.
+First time:
 
-The local file and the online account are separate copies and do not sync. There is no sign-up form: anyone with an account in that Supabase project can sign in, but sees only their own portfolio.
+1. supabase.com → New project → name `token-monitoring`.
+2. SQL Editor → paste `supabase/schema.sql` → Run.
+3. Authentication → Users → Add user → your email and a password, with "Auto Confirm User" on.
+4. Authentication → Sign In / Providers → turn off "Allow new users to sign up".
+5. `npx wrangler deploy --var SUPABASE_URL:<url> --var SUPABASE_KEY:<key>`. Both values are in Supabase → Project Settings → API Keys (publishable key, never the secret one). Cloudflare remembers them.
+6. Move the data: in the local app `Account` → `Export`, then on the website `Account` → `Import`.
+
+Publish a new version later:
+
+```bash
+npx wrangler deploy
+```
+
+The local file and the online account are separate copies and do not sync. There is no sign-up form: users are added in Supabase, and each one sees only their own portfolio.
 
 To run the online mode on the PC, set the same two variables before `npm start`.
 

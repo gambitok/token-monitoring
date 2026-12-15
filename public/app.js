@@ -37,7 +37,7 @@ const els = {
   exchangeSuggestions: document.querySelector('#exchangeSuggestions'),
   targetTokenSuggestions: document.querySelector('#targetTokenSuggestions'),
   sortButtons: document.querySelectorAll('.sort-button'),
-  tabs: document.querySelectorAll('.tab'),
+  tabs: document.querySelectorAll('button[data-tab]'),
   tabPanels: document.querySelectorAll('.tab-panel'),
   numberTooltip: document.querySelector('#numberTooltip'),
   loginView: document.querySelector('#loginView'),
@@ -55,7 +55,11 @@ const els = {
   accountEmail: document.querySelector('#accountEmail'),
   signOut: document.querySelector('#signOut'),
   importButton: document.querySelector('#importButton'),
-  importFile: document.querySelector('#importFile')
+  importFile: document.querySelector('#importFile'),
+  showActiveTargets: document.querySelector('#showActiveTargets'),
+  lightTheme: document.querySelector('#lightTheme'),
+  themeButton: document.querySelector('#themeButton'),
+  addButton: document.querySelector('#addButton')
 };
 
 let symbolSearchTimer = null;
@@ -153,8 +157,8 @@ async function prefillEntryPrice() {
   }
 
   try {
-    const data = await api(`/api/price?base=${encodeURIComponent(token)}`);
-    const current = parseApiNumber(data.price);
+    const symbol = `${normalizeToken(token)}USDT`;
+    const current = parseApiNumber((await fetchPrices([symbol]))[symbol].price);
 
     // Skip if the user typed a price or switched token while the request was running.
     if (!Number.isFinite(current) || price.value.trim() || baseSymbol.value.trim().toUpperCase() !== token) {
@@ -176,7 +180,14 @@ function getFormPayload(form) {
   return Object.fromEntries(new FormData(form).entries());
 }
 
+let messageTimer;
+
 function setMessage(text, tone = 'neutral') {
+  // On phones the message floats over the page, so it has to go away by itself.
+  clearTimeout(messageTimer);
+  messageTimer = setTimeout(() => {
+    els.message.textContent = '';
+  }, tone === 'negative' ? 12000 : 4000);
   els.message.textContent = text || '';
   els.message.className = `message ${tone}`;
 }
@@ -497,11 +508,11 @@ function renderDetails(asset) {
       <form class="purchase-edit">
         <label>
           <span>Amount</span>
-          <input name="amount" type="number" min="0" step="any" required>
+          <input name="amount" type="number" inputmode="decimal" min="0" step="any" required>
         </label>
         <label>
           <span>Entry Price</span>
-          <input name="price" type="number" min="0" step="any" required>
+          <input name="price" type="number" inputmode="decimal" min="0" step="any" required>
         </label>
         <label>
           <span>Date</span>
@@ -594,11 +605,11 @@ function renderTargets() {
       <form class="target-edit">
         <label>
           <span>Buy From</span>
-          <input name="buyFrom" type="number" min="0" step="any" required>
+          <input name="buyFrom" type="number" inputmode="decimal" min="0" step="any" required>
         </label>
         <label>
           <span>Buy To</span>
-          <input name="buyTo" type="number" min="0" step="any" required>
+          <input name="buyTo" type="number" inputmode="decimal" min="0" step="any" required>
         </label>
         <button class="button small" type="submit">Save</button>
         <button class="button danger small delete-target" type="button">Delete</button>
@@ -774,14 +785,12 @@ async function loadBuyTargets() {
 }
 
 async function loadPrices() {
-  const data = await api('/api/prices');
-  state.prices = data.prices || {};
+  state.prices = await fetchPrices([...state.assets, ...state.buyTargets].map((item) => item.symbol));
   els.lastUpdated.textContent = `Updated: ${new Date().toLocaleTimeString('en-US')}`;
 }
 
 async function loadPriceStats() {
-  const data = await api(`/api/price-stats?period=${encodeURIComponent(state.statsPeriod)}`);
-  state.priceStats = data.stats || {};
+  state.priceStats = await fetchPriceStats(state.buyTargets.map((target) => target.symbol), state.statsPeriod);
 }
 
 async function loadAll() {
@@ -820,10 +829,10 @@ async function searchSymbols(query, datalist) {
   }
 
   try {
-    const data = await api(`/api/symbols?q=${encodeURIComponent(query)}`);
+    const symbols = await findSymbols(query);
     datalist.innerHTML = '';
 
-    for (const item of data.symbols || []) {
+    for (const item of symbols) {
       const option = document.createElement('option');
       option.value = item.baseSymbol;
       option.label = item.symbol;
@@ -934,7 +943,10 @@ els.statsPeriod.addEventListener('change', async (event) => {
 });
 
 for (const tab of els.tabs) {
-  tab.addEventListener('click', () => setActiveTab(tab.dataset.tab));
+  tab.addEventListener('click', () => {
+    setActiveTab(tab.dataset.tab);
+    window.scrollTo(0, 0);
+  });
 }
 
 for (const button of els.sortButtons) {
@@ -990,23 +1002,38 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
+function setFormOpen(button, isOpen) {
+  button.closest('.panel').classList.toggle('form-open', isOpen);
+  button.textContent = isOpen ? 'Close' : 'Add';
+  button.setAttribute('aria-expanded', String(isOpen));
+}
+
 for (const button of els.formToggles) {
   button.addEventListener('click', () => {
-    const isOpen = button.closest('.panel').classList.toggle('form-open');
-    button.textContent = isOpen ? 'Close' : 'Add';
-    button.setAttribute('aria-expanded', String(isOpen));
+    setFormOpen(button, button.getAttribute('aria-expanded') !== 'true');
   });
 }
+
+// On the Buy screen it adds a target, everywhere else a purchase.
+els.addButton.addEventListener('click', () => {
+  const isTarget = state.activeTab === 'buyTargets';
+  const form = isTarget ? els.targetForm : els.assetForm;
+
+  if (!isTarget) {
+    setActiveTab('portfolio');
+  }
+
+  const panel = form.closest('.panel');
+  setFormOpen(panel.querySelector('.form-toggle'), true);
+  panel.scrollIntoView();
+  form.elements.baseSymbol.focus({ preventScroll: true });
+});
 
 for (const button of els.viewButtons) {
   button.addEventListener('click', () => {
     setListView(button.dataset.view);
 
-    try {
-      localStorage.setItem('listView', state.listView);
-    } catch {
-      // Storage is blocked: the choice lasts until reload.
-    }
+    saveSetting('listView', state.listView);
   });
 }
 
@@ -1105,14 +1132,25 @@ async function start() {
   }
 }
 
-let savedListView = 'compact';
+els.showActiveTargets.checked = readSetting('showActiveTargets') !== 'no';
+els.activeTargetsSection.hidden = !els.showActiveTargets.checked;
+els.showActiveTargets.addEventListener('change', () => {
+  els.activeTargetsSection.hidden = !els.showActiveTargets.checked;
+  saveSetting('showActiveTargets', els.showActiveTargets.checked ? 'yes' : 'no');
+});
 
-try {
-  savedListView = localStorage.getItem('listView') || savedListView;
-} catch {
-  // Storage is blocked: use the default.
+function setTheme(theme) {
+  applyTheme(theme);
+  saveSetting('theme', theme);
+  els.lightTheme.checked = theme === 'light';
 }
 
-setListView(savedListView);
+els.lightTheme.checked = document.documentElement.dataset.theme === 'light';
+els.lightTheme.addEventListener('change', () => setTheme(els.lightTheme.checked ? 'light' : 'dark'));
+els.themeButton.addEventListener('click', () => {
+  setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+});
+
+setListView(readSetting('listView'));
 setActiveTab(state.activeTab);
 start();

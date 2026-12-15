@@ -13,6 +13,53 @@
   --amber: #f0b84f;
   --amber-bg: #382711;
   --blue: #64a7ff;
+  --input-bg: #0d0f11;
+  --signal-border: #2d7d50;
+  --signal-bg: #142019;
+  --signal-card: #17251d;
+  --button-border: #496070;
+  --button-bg: #24313a;
+  --button-hover: #2c3b46;
+  --primary-border: #2f8b59;
+  --primary-bg: #17613a;
+  --primary-hover: #1c7546;
+  --danger-border: #7e3434;
+  --danger-bg: #4a1f22;
+  --danger-hover: #64282d;
+  --danger-text: #f1f5f2;
+  --card: #171b1f;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f3f5f4;
+  --panel: #ffffff;
+  --panel-2: #eef1f0;
+  --text: #17201b;
+  --muted: #5a6760;
+  --border: #d5dcd8;
+  --green: #13733f;
+  --green-bg: #dcf3e5;
+  --red: #c42b2b;
+  --red-bg: #fbe4e4;
+  --amber: #855600;
+  --amber-bg: #fcefd2;
+  --blue: #1f66c7;
+  --input-bg: #ffffff;
+  --signal-border: #8fcaa8;
+  --signal-bg: #e9f6ee;
+  --signal-card: #f7fcf9;
+  --button-border: #b9c6cf;
+  --button-bg: #e6ecf0;
+  --button-hover: #d8e1e7;
+  --primary-border: #17703f;
+  --primary-bg: #1a7a47;
+  --primary-hover: #15683b;
+  --danger-border: #e0a9a9;
+  --danger-bg: #fbe4e4;
+  --danger-hover: #f6d2d2;
+  --danger-text: #9c1f1f;
+  --card: #ffffff;
 }
 
 * {
@@ -126,8 +173,8 @@ label span,
   display: none;
   margin: 0 0 16px;
   padding: 14px;
-  border-color: #2d7d50;
-  background: #142019;
+  border-color: var(--signal-border);
+  background: var(--signal-bg);
 }
 
 .active-targets-head {
@@ -155,7 +202,7 @@ label span,
   gap: 4px;
   min-width: 0;
   padding: 8px 10px;
-  background: #17251d;
+  background: var(--signal-card);
 }
 
 .active-target-row {
@@ -259,7 +306,7 @@ input {
   margin-top: 5px;
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: #0d0f11;
+  background: var(--input-bg);
   color: var(--text);
   padding: 0 10px;
   outline: none;
@@ -269,7 +316,7 @@ select {
   height: 36px;
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: #0d0f11;
+  background: var(--input-bg);
   color: var(--text);
   padding: 0 10px;
   outline: none;
@@ -282,9 +329,9 @@ select:focus {
 
 .button {
   min-height: 40px;
-  border: 1px solid #496070;
+  border: 1px solid var(--button-border);
   border-radius: 6px;
-  background: #24313a;
+  background: var(--button-bg);
   color: var(--text);
   padding: 0 14px;
   cursor: pointer;
@@ -292,16 +339,17 @@ select:focus {
 }
 
 .button:hover {
-  background: #2c3b46;
+  background: var(--button-hover);
 }
 
 .button.primary {
-  border-color: #2f8b59;
-  background: #17613a;
+  border-color: var(--primary-border);
+  background: var(--primary-bg);
+  color: #ffffff;
 }
 
 .button.primary:hover {
-  background: #1c7546;
+  background: var(--primary-hover);
 }
 
 .button.small {
@@ -311,12 +359,13 @@ select:focus {
 }
 
 .button.danger {
-  border-color: #7e3434;
-  background: #4a1f22;
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger-text);
 }
 
 .button.danger:hover {
-  background: #64282d;
+  background: var(--danger-hover);
 }
 
 .message {
@@ -486,7 +535,7 @@ td {
   border: 1px solid var(--border);
   border-radius: 6px;
   padding: 10px;
-  background: #171b1f;
+  background: var(--card);
 }
 
 .purchase-pnl-row {
@@ -621,7 +670,36 @@ a.button {
   cursor: pointer;
 }
 
-.icon-button svg {
+.icon-button.active {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+
+/* Shows the theme a tap switches to. */
+[data-theme="light"] .icon-sun,
+[data-theme="dark"] .icon-moon {
+  display: none;
+}
+
+.topbar h1 {
+  flex: 1;
+}
+
+.topbar {
+  gap: 10px;
+}
+
+#refreshPrices {
+  min-height: 44px;
+}
+
+#refreshPrices svg {
+  display: none;
+}
+
+.icon-button svg,
+.bottom-nav svg,
+#refreshPrices svg {
   width: 22px;
   height: 22px;
   fill: none;
@@ -636,6 +714,33 @@ a.button {
 .view-switch button:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
+}
+
+.setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
+  cursor: pointer;
+}
+
+.setting + .setting {
+  border-top: 1px solid var(--border);
+}
+
+.setting span {
+  color: var(--text);
+  font-size: 15px;
+}
+
+.setting input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  margin: 0;
+  accent-color: var(--primary-bg);
+  cursor: pointer;
 }
 
 .login-view {
@@ -666,7 +771,8 @@ a.button {
 .menu-button,
 .menu-backdrop,
 .form-toggle,
-.list-tools {
+.list-tools,
+.bottom-nav {
   display: none;
 }
 
@@ -678,18 +784,14 @@ a.button {
 
   .app-shell {
     width: 100%;
-    padding: 0 12px calc(32px + env(safe-area-inset-bottom));
-  }
-
-  .wide-only {
-    display: none;
+    padding: 0 12px calc(88px + env(safe-area-inset-bottom));
   }
 
   .topbar {
     position: sticky;
     top: 0;
     z-index: 5;
-    gap: 12px;
+    gap: 6px;
     margin: 0 -12px 12px;
     padding: calc(8px + env(safe-area-inset-top)) 12px 8px;
     border-bottom: 1px solid var(--border);
@@ -697,8 +799,83 @@ a.button {
   }
 
   .topbar h1 {
+    margin-left: 4px;
+    font-size: 17px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .topbar .icon-button,
+  #refreshPrices {
+    width: 42px;
+    height: 42px;
+    min-height: 0;
+  }
+
+  /* Account is in the bottom bar and in the menu. */
+  .topbar [data-tab="account"] {
+    display: none;
+  }
+
+  #refreshPrices {
+    display: inline-grid;
+    place-items: center;
+    padding: 0;
+  }
+
+  #refreshPrices svg {
+    display: block;
+  }
+
+  #refreshPrices span {
+    display: none;
+  }
+
+  .bottom-nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 6;
+    display: flex;
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border);
+    background: var(--panel);
+  }
+
+  .nav-item {
+    display: flex;
     flex: 1;
-    font-size: 18px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-width: 0;
+    min-height: 54px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    padding: 0;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .nav-item.active {
+    color: var(--blue);
+  }
+
+  .nav-add {
+    color: var(--green);
+    font-weight: 700;
+  }
+
+  /* The on-screen keyboard would push the bar up over the form. */
+  .app-shell:has(input:not([type="checkbox"]):focus) .bottom-nav {
+    display: none;
+  }
+
+  .panel {
+    scroll-margin-top: 72px;
   }
 
   .menu-button {
@@ -768,12 +945,29 @@ a.button {
     padding: 14px 12px;
   }
 
-  .message {
+  .app-shell .message {
     margin: 0;
   }
 
-  .message:empty {
-    min-height: 0;
+  .app-shell .message:empty {
+    display: none;
+  }
+
+  .app-shell .message:not(:empty) {
+    position: fixed;
+    inset: auto 12px calc(74px + env(safe-area-inset-bottom));
+    z-index: 7;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--panel-2);
+    padding: 12px 14px;
+    color: var(--text);
+    font-size: 15px;
+  }
+
+  .app-shell .message.negative:not(:empty) {
+    border-color: var(--red);
+    color: var(--red);
   }
 
   /* Totals and active signals are the portfolio overview: other sections start with their own content. */

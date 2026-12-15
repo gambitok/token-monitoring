@@ -1,11 +1,10 @@
 import express from 'express';
 import { promises as fs } from 'fs';
 import path from 'path';
-import { fileURLToPath } from 'url';
 import { isCloud, isHosted, readCloudData, setupAuth, writeCloudData } from './cloud.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+// Cloudflare has no file system, so this is only meaningful locally.
+const __dirname = import.meta.dirname ?? '.';
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -14,22 +13,13 @@ const DATA_FILE = path.join(DATA_DIR, 'assets.json');
 const BACKUP_FILE = `${DATA_FILE}.bak`;
 const DEFAULT_PROVIDER = 'binance';
 const DEFAULT_QUOTE = 'USDT';
-const STATS_PERIODS = {
-  '1d': { interval: '1h', limit: 24 },
-  '1w': { interval: '4h', limit: 42 },
-  '1m': { interval: '1d', limit: 30 },
-  '1y': { interval: '1w', limit: 52 }
-};
-
-let symbolCache = {
-  loadedAt: 0,
-  symbols: []
-};
-
 app.use(express.json({ limit: '1mb' }));
-app.use(express.static(path.join(__dirname, 'public')));
 
-// Express 4 does not catch rejected async handlers; without this they crash the process.
+if (!isHosted) {
+  app.use(express.static(path.join(__dirname, 'public')));
+}
+
+// Passes a rejected async handler to the error middleware at the bottom.
 function route(handler) {
   return (req, res, next) => handler(req, res, next).catch(next);
 }
@@ -69,10 +59,6 @@ function toNumber(value) {
 
 function symbolFromBase(baseSymbol, quoteSymbol = DEFAULT_QUOTE) {
   return `${baseSymbol}${quoteSymbol}`;
-}
-
-function normalizeStatsPeriod(value) {
-  return STATS_PERIODS[value] ? value : '1d';
 }
 
 function cleanPurchase(input, existingId = null) {
@@ -216,134 +202,6 @@ async function writeData(req, data) {
     assets: data.assets || [],
     buyTargets: data.buyTargets || []
   }, null, 2)}\n`, 'utf8');
-}
-
-async function fetchBinancePrices(symbols) {
-  const uniqueSymbols = [...new Set(symbols.filter(Boolean))];
-
-  if (!uniqueSymbols.length) {
-    return {};
-  }
-
-  const prices = {};
-
-  await Promise.all(uniqueSymbols.map(async (symbol) => {
-    const url = `https://api.binance.com/api/v3/ticker/price?symbol=${encodeURIComponent(symbol)}`;
-    const response = await fetch(url);
-
-    if (!response.ok) {
-      prices[symbol] = {
-        price: null,
-        error: response.status === 400
-          ? 'Token not found on Binance Spot.'
-          : `Binance API error: ${response.status}`
-      };
-      return;
-    }
-
-    const item = await response.json();
-    const price = Number(item.price);
-    prices[symbol] = {
-      price: Number.isFinite(price) ? price : null,
-      error: Number.isFinite(price) ? null : 'Token not found on Binance Spot.'
-    };
-  }));
-
-  return prices;
-}
-
-async function fetchBinanceSymbols() {
-  const cacheTtlMs = 60 * 60 * 1000;
-
-  if (Date.now() - symbolCache.loadedAt < cacheTtlMs && symbolCache.symbols.length) {
-    return symbolCache.symbols;
-  }
-
-  const response = await fetch('https://api.binance.com/api/v3/exchangeInfo');
-
-  if (!response.ok) {
-    throw new Error(`Binance API error: ${response.status}`);
-  }
-
-  const data = await response.json();
-  const symbols = (Array.isArray(data.symbols) ? data.symbols : [])
-    .filter((item) => item.status === 'TRADING' && item.quoteAsset === DEFAULT_QUOTE && item.isSpotTradingAllowed !== false)
-    .map((item) => ({
-      baseSymbol: item.baseAsset,
-      quoteSymbol: item.quoteAsset,
-      symbol: item.symbol,
-      provider: DEFAULT_PROVIDER
-    }))
-    .sort((a, b) => a.baseSymbol.localeCompare(b.baseSymbol));
-
-  symbolCache = {
-    loadedAt: Date.now(),
-    symbols
-  };
-
-  return symbols;
-}
-
-async function fetchBinancePriceStats(symbols, period) {
-  const uniqueSymbols = [...new Set(symbols.filter(Boolean))];
-  const config = STATS_PERIODS[normalizeStatsPeriod(period)];
-
-  if (!uniqueSymbols.length) {
-    return {};
-  }
-
-  const stats = {};
-
-  await Promise.all(uniqueSymbols.map(async (symbol) => {
-    const params = new URLSearchParams({
-      symbol,
-      interval: config.interval,
-      limit: String(config.limit)
-    });
-    const response = await fetch(`https://api.binance.com/api/v3/klines?${params.toString()}`);
-
-    if (!response.ok) {
-      stats[symbol] = {
-        low: null,
-        high: null,
-        error: response.status === 400
-          ? 'Token not found on Binance Spot.'
-          : `Binance API error: ${response.status}`
-      };
-      return;
-    }
-
-    const klines = await response.json();
-    const lows = [];
-    const highs = [];
-
-    for (const kline of Array.isArray(klines) ? klines : []) {
-      const high = Number(kline[2]);
-      const low = Number(kline[3]);
-
-      if (Number.isFinite(high)) {
-        highs.push(high);
-      }
-
-      if (Number.isFinite(low)) {
-        lows.push(low);
-      }
-    }
-
-    stats[symbol] = lows.length && highs.length
-      ? {
-        low: Math.min(...lows),
-        high: Math.max(...highs),
-        error: null
-      }
-      : {
-        low: null,
-        high: null,
-        error: 'Price range is not available.'
-      };
-  }));
-
-  return stats;
 }
 
 // Rebuilds an uploaded backup from validated fields only, or returns an error.
@@ -614,106 +472,16 @@ app.delete('/api/buy-targets/:id', route(async (req, res) => {
   res.json({ ok: true });
 }));
 
-app.get('/api/symbols', route(async (req, res) => {
-  const query = normalizeBaseSymbol(req.query.q).slice(0, 20);
-
-  try {
-    const symbols = await fetchBinanceSymbols();
-    const filtered = query
-      ? symbols.filter((item) => item.baseSymbol.includes(query) || item.symbol.includes(query))
-      : symbols;
-
-    res.json({ provider: DEFAULT_PROVIDER, quoteSymbol: DEFAULT_QUOTE, symbols: filtered.slice(0, 20) });
-  } catch (error) {
-    res.status(502).json({ error: 'Could not load Binance token list.', details: error.message });
-  }
-}));
-
-app.get('/api/prices', route(async (req, res) => {
-  const data = await readData(req);
-  const symbols = [
-    ...data.assets.map((asset) => asset.symbol),
-    ...data.buyTargets.map((target) => target.symbol)
-  ];
-
-  try {
-    const prices = await fetchBinancePrices(symbols);
-    const result = {};
-
-    for (const symbol of symbols) {
-      result[symbol] = prices[symbol] || {
-        price: null,
-        error: 'Token not found on Binance Spot.'
-      };
-    }
-
-    res.json({ provider: DEFAULT_PROVIDER, quoteSymbol: DEFAULT_QUOTE, prices: result });
-  } catch (error) {
-    res.status(502).json({ error: 'Could not load prices from Binance.', details: error.message });
-  }
-}));
-
-// Current price of a single token, used to prefill Entry Price in the form.
-app.get('/api/price', route(async (req, res) => {
-  const baseSymbol = normalizeBaseSymbol(req.query.base);
-
-  if (!baseSymbol) {
-    res.status(400).json({ error: 'Token is required.' });
-    return;
-  }
-
-  const symbol = symbolFromBase(baseSymbol);
-
-  try {
-    const prices = await fetchBinancePrices([symbol]);
-    res.json({ symbol, ...prices[symbol] });
-  } catch (error) {
-    res.status(502).json({ error: 'Could not load price from Binance.', details: error.message });
-  }
-}));
-
-app.get('/api/price-stats', route(async (req, res) => {
-  const data = await readData(req);
-  const period = normalizeStatsPeriod(req.query.period);
-  const symbols = data.buyTargets.map((target) => target.symbol);
-
-  try {
-    const stats = await fetchBinancePriceStats(symbols, period);
-    const result = {};
-
-    for (const symbol of symbols) {
-      result[symbol] = stats[symbol] || {
-        low: null,
-        high: null,
-        error: 'Price range is not available.'
-      };
-    }
-
-    res.json({
-      provider: DEFAULT_PROVIDER,
-      quoteSymbol: DEFAULT_QUOTE,
-      period,
-      stats: result
-    });
-  } catch (error) {
-    res.status(502).json({ error: 'Could not load price range from Binance.', details: error.message });
-  }
-}));
-
 app.use((error, req, res, next) => {
   console.error(error);
   res.status(error.status || 500).json({ error: error.message });
 });
 
-// Vercel imports the app and serves public/ itself.
-if (!isHosted) {
-  app.listen(PORT, async () => {
-    if (!isCloud) {
-      await ensureDataFile();
-    }
+// On Cloudflare worker.js forwards requests to port 3000.
+app.listen(isHosted ? 3000 : PORT, async () => {
+  if (!isCloud && !isHosted) {
+    await ensureDataFile();
+  }
 
-    console.log(`Token Monitoring: http://localhost:${PORT}`);
-  });
-}
-
-export default app;
+  console.log(`Token Monitoring: http://localhost:${PORT}`);
+});

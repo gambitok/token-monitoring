@@ -5,13 +5,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#101214">
     <title>Token Monitoring</title>
+    <link rel="icon" href="/icons/icon-192.png" type="image/png">
+    <link rel="apple-touch-icon" href="/icons/icon-180.png">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <meta name="apple-mobile-web-app-title" content="Tokens">
+    <script src="/theme.js"></script>
     <link rel="stylesheet" href="/styles.css">
   </head>
   <body>
     <main class="login-view" id="loginView" hidden>
       <form class="panel login-form" id="loginForm">
         <h1>Token Monitoring</h1>
-        <p class="subtle">Sign in with the same account as in PDR tests.</p>
+        <p class="subtle">Sign in to see your portfolio.</p>
         <label>
           <span>Email</span>
           <input name="email" type="email" autocomplete="username" required>
@@ -31,7 +36,17 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
         </button>
         <h1>Token Monitoring</h1>
-        <button class="button primary" id="refreshPrices" type="button" aria-label="Refresh prices">Refresh<span class="wide-only"> Prices</span></button>
+        <button class="icon-button" id="themeButton" type="button" aria-label="Switch theme">
+          <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+        </button>
+        <button class="icon-button" data-tab="account" type="button" aria-label="Account settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>
+        </button>
+        <button class="button primary" id="refreshPrices" type="button" aria-label="Refresh prices">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6"/></svg>
+          <span>Refresh Prices</span>
+        </button>
       </header>
 
       <section class="summary-grid" aria-label="Portfolio summary">
@@ -81,11 +96,11 @@
             </label>
             <label>
               <span>Amount</span>
-              <input name="amount" type="number" min="0" step="any" placeholder="0.01" required>
+              <input name="amount" type="number" inputmode="decimal" min="0" step="any" placeholder="0.01" required>
             </label>
             <label>
               <span>Entry Price</span>
-              <input name="price" type="number" min="0" step="any" placeholder="60000" required>
+              <input name="price" type="number" inputmode="decimal" min="0" step="any" placeholder="60000" required>
             </label>
             <label>
               <span>Date</span>
@@ -158,11 +173,11 @@
             </label>
             <label>
               <span>Buy From</span>
-              <input name="buyFrom" type="number" min="0" step="any" placeholder="52000" required>
+              <input name="buyFrom" type="number" inputmode="decimal" min="0" step="any" placeholder="52000" required>
             </label>
             <label>
               <span>Buy To</span>
-              <input name="buyTo" type="number" min="0" step="any" placeholder="56000" required>
+              <input name="buyTo" type="number" inputmode="decimal" min="0" step="any" placeholder="56000" required>
             </label>
             <button class="button" type="submit">Save Target</button>
           </form>
@@ -230,6 +245,20 @@
 
         <section class="panel">
           <div class="panel-head">
+            <h2>Display</h2>
+          </div>
+          <label class="setting">
+            <span>Show Active Buy Targets</span>
+            <input id="showActiveTargets" type="checkbox">
+          </label>
+          <label class="setting">
+            <span>Light theme</span>
+            <input id="lightTheme" type="checkbox">
+          </label>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
             <h2>Backup</h2>
           </div>
           <p class="subtle">Export saves all purchases and buy targets to a file. Import replaces everything here with the contents of a file.</p>
@@ -240,6 +269,29 @@
           </div>
         </section>
       </section>
+
+      <nav class="bottom-nav" aria-label="Quick menu">
+        <button class="nav-item" data-tab="portfolio" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-7M21 19H3"/></svg>
+          <span>Portfolio</span>
+        </button>
+        <button class="nav-item" data-tab="buyTargets" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>
+          <span>Buy</span>
+        </button>
+        <button class="nav-item nav-add" id="addButton" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          <span>Add</span>
+        </button>
+        <button class="nav-item" data-tab="sellNow" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l6-6 4 4 6-8M15 7h5v5"/></svg>
+          <span>Sell</span>
+        </button>
+        <button class="nav-item" data-tab="account" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>
+          <span>Account</span>
+        </button>
+      </nav>
     </main>
 
     <template id="detailsTemplate">
@@ -254,11 +306,11 @@
             <form class="purchase-form">
               <label>
                 <span>Amount</span>
-                <input name="amount" type="number" min="0" step="any" required>
+                <input name="amount" type="number" inputmode="decimal" min="0" step="any" required>
               </label>
               <label>
                 <span>Entry Price</span>
-                <input name="price" type="number" min="0" step="any" required>
+                <input name="price" type="number" inputmode="decimal" min="0" step="any" required>
               </label>
               <label>
                 <span>Date</span>
@@ -280,6 +332,7 @@
     <datalist id="exchangeSuggestions"></datalist>
     <div class="number-tooltip" id="numberTooltip" hidden></div>
 
+    <script src="/binance.js" defer></script>
     <script src="/app.js" defer></script>
   </body>
 </html>
