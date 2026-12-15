@@ -2,7 +2,12 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Single-user local crypto portfolio monitor: tracks spot purchases, buy-range targets and PnL against live Binance prices. Data lives in a local JSON file. There is no database and no auth.
+Crypto portfolio monitor: tracks spot purchases, buy-range targets and PnL against live Binance prices. Two modes, chosen by `isCloud` in `cloud.js`:
+
+- **Local** (default): no login, data in a local JSON file.
+- **Online** (`SUPABASE_URL` and `SUPABASE_KEY` set, meant for Vercel): Supabase login, one `portfolio` row per user. On Vercel without these variables every API route returns a 500 instead of running open.
+
+The interface is in English, by the owner's choice.
 
 ## Commands
 
@@ -14,11 +19,13 @@ Single-user local crypto portfolio monitor: tracks spot purchases, buy-range tar
 
 ## Architecture
 
-Express (ESM) in `server.js` plus a vanilla JS frontend in `public/` with no framework or bundler. `express` is the only dependency.
+Express (ESM) in `server.js` plus a vanilla JS frontend in `public/` with no framework or bundler. `express` is the only dependency; Supabase is called over plain REST.
+
+**Login (`cloud.js`):** `setupAuth` guards every `/api` route registered after it, so keep it above them. Tokens are in HttpOnly cookies and the access token is refreshed on the server. Supabase row level security (`supabase/schema.sql`) limits each user to their own row. It is the same Supabase project and accounts as the owner's `pdr-tests`. The repository is public: never commit keys.
 
 **The server only stores data and proxies Binance.** All financial calculations (average entry, PnL, buy signals, profitable positions) run in the browser, in the `calculate*` functions in `public/app.js`. Fees are not included.
 
-**Storage:** `data/assets.json`, gitignored and holding the user's real data, so never overwrite or delete it. Each request does a full read-modify-write through `readData`/`writeData`.
+**Storage (local mode):** `data/assets.json`, gitignored and holding the user's real data, so never overwrite or delete it. Each request does a full read-modify-write through `readData(req)`/`writeData(req, data)`, which switch to Supabase in online mode. There a database trigger keeps the previous version in `prev_data`.
 
 ```
 { assets: [{ id, baseSymbol, quoteSymbol, symbol, provider, purchases: [{ id, amount, price, date, exchange }] }],
@@ -36,6 +43,10 @@ Express (ESM) in `server.js` plus a vanilla JS frontend in `public/` with no fra
 
 Nothing caches prices or stats. A per-symbol Binance error response comes back as `{ price: null, error }`; a network failure fails the whole request with a 502.
 
+**Import/export:** `/api/export` and `/api/import`. Import replaces everything and rebuilds it through `cleanImport`. This is how data moves between the local file and the online account; they do not sync.
+
+**Phone layout (`max-width: 760px`):** the `.tabs` nav becomes a burger drawer, and tables become lists through CSS grid on the same cells (`cell-*` classes, labels from `data-label`). `data-list-view` on `#appShell` switches compact/detailed, remembered in `localStorage`. A new table column needs a `cell-*` class and a `data-label`.
+
 **Frontend flow:** global `state` and cached DOM references in `els`. `loadAll()` refetches everything, then `render()` rebuilds all sections with `innerHTML`, and every mutation handler calls `loadAll()`. Prices refresh only on page load, on a mutation, or via the Refresh button (no polling).
 
 Number display: use `formatPrice` for prices and `formatMoney` for sums and PnL. `formatNumber` collapses 3+ leading decimal zeros into a subscript (`0.00000507` becomes `0.0₅507`), by the owner's choice. Do not use `e` notation. The Assets table uses `compactCell`: `M`/`B` from one million, no `USDT` per cell, and the full value in a tooltip via `data-full` (shown by the single `#numberTooltip`, which is `position: fixed` because `.table-wrap` clips overflow).
@@ -51,11 +62,11 @@ Tabs are matched by convention: `data-tab="x"` on the button maps to `#xPanel`. 
 - Express 4 does not catch rejected async handlers, so wrap every new route in `route()`, or a rejection crashes the process.
 - Writes are not atomic or locked, so concurrent mutating requests can lose updates.
 - `render()` destroys and recreates form inputs, so unsaved edits are lost on any re-render. Keep this in mind before adding polling.
-- Templates interpolate stored values into `innerHTML` unescaped, including free-text `exchange`.
+- Templates build `innerHTML` from stored values: pass free text such as `exchange` through `escapeHtml`.
 - Stats period defaults differ: the UI uses `1w` (`state.statsPeriod` and the `selected` option in `index.html`), the server falls back to `1d`, and the README says Day.
 
 ## Constraints
 
 - Binance Spot and USDT only. The `provider` and `quoteSymbol` fields exist for future expansion but are effectively constants.
-- Deployment needs a Node host with persistent writable disk (VPS, or Render/Railway/Fly with a volume), not static or serverless hosting, unless JSON storage is replaced.
+- Deployment is Vercel plus Supabase (steps in README). `vercel.json` pins the region to `fra1`, because Binance blocks requests from US servers.
 - `TODO.md` (gitignored, written in Ukrainian) holds the owner's backlog. Open items: free deployment, auto-deploy on push to `main`, and a product version in the site footer.

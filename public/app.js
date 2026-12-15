@@ -6,6 +6,7 @@ const state = {
   statsPeriod: '1w',
   openAssetId: null,
   activeTab: 'portfolio',
+  listView: 'compact',
   assetSort: {
     key: 'currentValue',
     direction: 'desc'
@@ -38,7 +39,23 @@ const els = {
   sortButtons: document.querySelectorAll('.sort-button'),
   tabs: document.querySelectorAll('.tab'),
   tabPanels: document.querySelectorAll('.tab-panel'),
-  numberTooltip: document.querySelector('#numberTooltip')
+  numberTooltip: document.querySelector('#numberTooltip'),
+  loginView: document.querySelector('#loginView'),
+  loginForm: document.querySelector('#loginForm'),
+  loginMessage: document.querySelector('#loginMessage'),
+  appShell: document.querySelector('#appShell'),
+  menuButton: document.querySelector('#menuButton'),
+  menuBackdrop: document.querySelector('#menuBackdrop'),
+  mainMenu: document.querySelector('#mainMenu'),
+  formToggles: document.querySelectorAll('.form-toggle'),
+  viewButtons: document.querySelectorAll('[data-view]'),
+  sortSelect: document.querySelector('#sortSelect'),
+  sortDirection: document.querySelector('#sortDirection'),
+  accountSection: document.querySelector('#accountSection'),
+  accountEmail: document.querySelector('#accountEmail'),
+  signOut: document.querySelector('#signOut'),
+  importButton: document.querySelector('#importButton'),
+  importFile: document.querySelector('#importFile')
 };
 
 let symbolSearchTimer = null;
@@ -151,6 +168,10 @@ async function prefillEntryPrice() {
   }
 }
 
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+}
+
 function getFormPayload(form) {
   return Object.fromEntries(new FormData(form).entries());
 }
@@ -177,6 +198,10 @@ async function api(path, options = {}) {
   });
 
   const data = await response.json().catch(() => ({}));
+
+  if (response.status === 401) {
+    showLogin();
+  }
 
   if (!response.ok) {
     throw new Error(data.error || 'Request failed.');
@@ -350,6 +375,11 @@ function renderSortButtons() {
       ? state.assetSort.direction === 'asc' ? 'ASC' : 'DESC'
       : '';
   }
+
+  const ascending = state.assetSort.direction === 'asc';
+  els.sortSelect.value = state.assetSort.key;
+  els.sortDirection.textContent = ascending ? '↑' : '↓';
+  els.sortDirection.setAttribute('aria-label', ascending ? 'Sorted ascending' : 'Sorted descending');
 }
 
 function renderSummary() {
@@ -383,21 +413,23 @@ function renderAssets() {
     const row = document.createElement('tr');
     const pnlClass = calc.pnl === null || calc.pnl >= 0 ? 'positive' : 'negative';
 
-    row.className = 'asset-row';
+    const isOpen = state.openAssetId === asset.id;
+
+    row.className = `asset-row${isOpen ? ' open' : ''}`;
     row.innerHTML = `
-      <td>
+      <td class="cell-token">
         <div class="symbol">${asset.baseSymbol}</div>
         <div class="subtle">${asset.symbol}</div>
       </td>
-      <td>${compactCell(calc.totalAmount, asset.baseSymbol)}</td>
-      <td>${compactCell(calc.averageEntryPrice)}</td>
-      <td>${calc.hasPrice ? compactCell(calc.currentPrice) : '-'}</td>
-      <td>${compactCell(calc.totalInvested)}</td>
-      <td>${calc.currentValue === null ? '-' : compactCell(calc.currentValue)}</td>
-      <td class="${pnlClass}">
+      <td class="cell-amount" data-label="Amount">${compactCell(calc.totalAmount, asset.baseSymbol)}</td>
+      <td class="cell-extra" data-label="Average Entry">${compactCell(calc.averageEntryPrice)}</td>
+      <td class="cell-price" data-label="Current Price">${calc.hasPrice ? compactCell(calc.currentPrice) : '-'}</td>
+      <td class="cell-extra" data-label="Invested">${compactCell(calc.totalInvested)}</td>
+      <td class="cell-value" data-label="Current Value">${calc.currentValue === null ? '-' : compactCell(calc.currentValue)}</td>
+      <td class="cell-pnl ${pnlClass}" data-label="PnL">
         ${calc.pnl === null ? '-' : `<span data-full="${formatFull(calc.pnl)} USDT (${formatNumber(calc.pnlPercent, 2)}%)">${formatCompact(calc.pnl)} (${formatNumber(Math.round(calc.pnlPercent) + 0, 0)}%)</span>`}
       </td>
-      <td><button class="button small details-toggle" type="button">${state.openAssetId === asset.id ? 'Hide' : 'Details'}</button></td>
+      <td class="cell-toggle"><button class="button small details-toggle" type="button" aria-expanded="${isOpen}" aria-label="${asset.baseSymbol} details">${isOpen ? 'Hide' : 'Details'}</button></td>
     `;
 
     row.querySelector('.details-toggle').addEventListener('click', () => {
@@ -657,18 +689,18 @@ function renderSellPositions() {
     const row = document.createElement('tr');
     row.className = 'sell-position-row';
     row.innerHTML = `
-      <td>
+      <td class="cell-token">
         <div class="symbol">${asset.baseSymbol}</div>
         <div class="subtle">${asset.symbol}</div>
       </td>
-      <td>${formatNumber(calc.amount, 8)}</td>
-      <td>${formatPrice(calc.entryPrice)}</td>
-      <td>${formatPrice(calc.currentPrice)}</td>
-      <td>${formatMoney(calc.entryValue)}</td>
-      <td>${formatMoney(calc.currentValue)}</td>
-      <td class="positive">${formatMoney(calc.profit)} (${formatNumber(calc.profitPercent, 2)}%)</td>
-      <td>${purchase.exchange || '-'}</td>
-      <td>${purchase.date || '-'}</td>
+      <td class="cell-amount" data-label="Amount">${formatNumber(calc.amount, 8)}</td>
+      <td class="cell-price" data-label="Entry Price">${formatPrice(calc.entryPrice)}</td>
+      <td class="cell-extra" data-label="Current Price">${formatPrice(calc.currentPrice)}</td>
+      <td class="cell-extra" data-label="Entry Value">${formatMoney(calc.entryValue)}</td>
+      <td class="cell-extra" data-label="Current Value">${formatMoney(calc.currentValue)}</td>
+      <td class="cell-pnl positive" data-label="Profit Now">${formatMoney(calc.profit)} (${formatNumber(calc.profitPercent, 2)}%)</td>
+      <td class="cell-exchange" data-label="Exchange">${escapeHtml(purchase.exchange || '-')}</td>
+      <td class="cell-extra" data-label="Date">${escapeHtml(purchase.date || '-')}</td>
     `;
     els.sellPositionsBody.append(row);
   }
@@ -804,6 +836,8 @@ async function searchSymbols(query, datalist) {
 
 function setActiveTab(tabName) {
   state.activeTab = tabName;
+  els.appShell.dataset.tab = tabName;
+  setMenuOpen(false);
 
   for (const tab of els.tabs) {
     tab.classList.toggle('active', tab.dataset.tab === tabName);
@@ -924,5 +958,161 @@ window.addEventListener('scroll', () => {
   els.numberTooltip.hidden = true;
 }, true);
 
+// The menu is a slide-out drawer on phones and a plain tab row on wide screens.
+function setMenuOpen(isOpen) {
+  els.mainMenu.classList.toggle('open', isOpen);
+  els.menuBackdrop.hidden = !isOpen;
+  els.menuButton.setAttribute('aria-expanded', String(isOpen));
+}
+
+function setListView(view) {
+  state.listView = view === 'detailed' ? 'detailed' : 'compact';
+  els.appShell.dataset.listView = state.listView;
+
+  for (const button of els.viewButtons) {
+    button.setAttribute('aria-pressed', String(button.dataset.view === state.listView));
+  }
+}
+
+els.menuButton.addEventListener('click', () => {
+  const isOpen = els.menuButton.getAttribute('aria-expanded') !== 'true';
+  setMenuOpen(isOpen);
+
+  if (isOpen) {
+    els.mainMenu.querySelector('.tab.active').focus({ preventScroll: true });
+  }
+});
+els.menuBackdrop.addEventListener('click', () => setMenuOpen(false));
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && els.menuButton.getAttribute('aria-expanded') === 'true') {
+    setMenuOpen(false);
+    els.menuButton.focus();
+  }
+});
+
+for (const button of els.formToggles) {
+  button.addEventListener('click', () => {
+    const isOpen = button.closest('.panel').classList.toggle('form-open');
+    button.textContent = isOpen ? 'Close' : 'Add';
+    button.setAttribute('aria-expanded', String(isOpen));
+  });
+}
+
+for (const button of els.viewButtons) {
+  button.addEventListener('click', () => {
+    setListView(button.dataset.view);
+
+    try {
+      localStorage.setItem('listView', state.listView);
+    } catch {
+      // Storage is blocked: the choice lasts until reload.
+    }
+  });
+}
+
+els.sortSelect.addEventListener('change', () => {
+  state.assetSort.key = els.sortSelect.value;
+  state.assetSort.direction = state.assetSort.key === 'token' ? 'asc' : 'desc';
+  render();
+});
+
+els.sortDirection.addEventListener('click', () => {
+  state.assetSort.direction = state.assetSort.direction === 'asc' ? 'desc' : 'asc';
+  render();
+});
+
+els.importButton.addEventListener('click', () => els.importFile.click());
+
+els.importFile.addEventListener('change', async () => {
+  const [file] = els.importFile.files;
+  els.importFile.value = '';
+
+  if (!file || !confirm(`Replace ALL current purchases and buy targets with "${file.name}"?`)) {
+    return;
+  }
+
+  try {
+    const result = await api('/api/import', { method: 'POST', body: await file.text() });
+    setMessage(`Imported ${result.assets} assets and ${result.buyTargets} buy targets.`);
+    await loadAll();
+  } catch (error) {
+    setMessage(error.message, 'negative');
+  }
+});
+
+function showLogin() {
+  // Drop the portfolio from memory and from the page.
+  Object.assign(state, { assets: [], buyTargets: [], prices: {}, priceStats: {}, openAssetId: null });
+  render();
+  els.appShell.hidden = true;
+  els.loginView.hidden = false;
+}
+
+function showApp(email) {
+  els.loginView.hidden = true;
+  els.appShell.hidden = false;
+  els.accountSection.hidden = !email;
+  els.accountEmail.textContent = email || '';
+  setMessage('');
+  return loadAll();
+}
+
+els.loginForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = els.loginForm.querySelector('button');
+  button.disabled = true;
+  els.loginMessage.textContent = 'Signing in...';
+  els.loginMessage.className = 'message';
+
+  try {
+    const { email } = await api('/api/login', {
+      method: 'POST',
+      body: JSON.stringify(getFormPayload(els.loginForm))
+    });
+    els.loginForm.reset();
+    els.loginMessage.textContent = '';
+    setActiveTab('portfolio');
+    await showApp(email);
+  } catch (error) {
+    els.loginMessage.textContent = error.message;
+    els.loginMessage.className = 'message negative';
+  } finally {
+    button.disabled = false;
+  }
+});
+
+els.signOut.addEventListener('click', async () => {
+  try {
+    await api('/api/logout', { method: 'POST' });
+    showLogin();
+  } catch (error) {
+    setMessage(error.message, 'negative');
+  }
+});
+
+async function start() {
+  try {
+    const session = await api('/api/session');
+
+    if (session.loginRequired && !session.email) {
+      showLogin();
+    } else {
+      await showApp(session.email);
+    }
+  } catch (error) {
+    els.appShell.hidden = false;
+    setMessage(error.message, 'negative');
+  }
+}
+
+let savedListView = 'compact';
+
+try {
+  savedListView = localStorage.getItem('listView') || savedListView;
+} catch {
+  // Storage is blocked: use the default.
+}
+
+setListView(savedListView);
 setActiveTab(state.activeTab);
-loadAll();
+start();

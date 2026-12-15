@@ -2,6 +2,7 @@ import express from 'express';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { isCloud, isHosted, readCloudData, setupAuth, writeCloudData } from './cloud.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -25,13 +26,16 @@ let symbolCache = {
   symbols: []
 };
 
-app.use(express.json());
+app.use(express.json({ limit: '1mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 // Express 4 does not catch rejected async handlers; without this they crash the process.
 function route(handler) {
-  return (req, res, next) => handler(req, res).catch(next);
+  return (req, res, next) => handler(req, res, next).catch(next);
 }
+
+// Must stay above the /api routes: it guards everything registered after it.
+setupAuth(app, route);
 
 async function ensureDataFile() {
   await fs.mkdir(DATA_DIR, { recursive: true });
@@ -171,7 +175,17 @@ function isValidData(parsed) {
   return Array.isArray(parsed) || Array.isArray(parsed?.assets) || Array.isArray(parsed?.buyTargets);
 }
 
-async function readData() {
+async function readData(req) {
+  if (isCloud) {
+    const stored = await readCloudData(req);
+
+    if (!isValidData(stored)) {
+      throw new Error('Saved portfolio has an unexpected format. Restore it from the prev_data column in Supabase.');
+    }
+
+    return migrateData(stored);
+  }
+
   await ensureDataFile();
   const raw = await fs.readFile(DATA_FILE, 'utf8');
   let parsed;
@@ -190,7 +204,12 @@ async function readData() {
   return migrateData(parsed);
 }
 
-async function writeData(data) {
+async function writeData(req, data) {
+  if (isCloud) {
+    await writeCloudData(req, { assets: data.assets || [], buyTargets: data.buyTargets || [] });
+    return;
+  }
+
   await ensureDataFile();
   await fs.copyFile(DATA_FILE, BACKUP_FILE);
   await fs.writeFile(DATA_FILE, `${JSON.stringify({
@@ -327,13 +346,86 @@ async function fetchBinancePriceStats(symbols, period) {
   return stats;
 }
 
+// Rebuilds an uploaded backup from validated fields only, or returns an error.
+function cleanImport(input) {
+  if (!isValidData(input)) {
+    return { error: 'This is not a Token Monitoring backup file.' };
+  }
+
+  const source = migrateData(input);
+  const assets = new Map();
+  const targets = new Map();
+
+  for (const item of source.assets) {
+    const baseSymbol = normalizeBaseSymbol(item?.baseSymbol);
+
+    if (!baseSymbol || !Array.isArray(item.purchases)) {
+      return { error: 'The backup file has an asset without a token or purchases.' };
+    }
+
+    const symbol = symbolFromBase(baseSymbol);
+    const asset = assets.get(symbol) || {
+      id: makeId(baseSymbol.toLowerCase()),
+      baseSymbol,
+      quoteSymbol: DEFAULT_QUOTE,
+      symbol,
+      provider: DEFAULT_PROVIDER,
+      purchases: []
+    };
+
+    for (const purchase of item.purchases) {
+      const result = cleanPurchase(purchase || {});
+
+      if (result.error) {
+        return { error: `${baseSymbol}: ${result.error}` };
+      }
+
+      asset.purchases.push(result.purchase);
+    }
+
+    assets.set(symbol, asset);
+  }
+
+  for (const item of source.buyTargets) {
+    const result = cleanBuyTarget(item || {});
+
+    if (result.error) {
+      return { error: `Buy target: ${result.error}` };
+    }
+
+    targets.set(result.target.symbol, result.target);
+  }
+
+  return { data: { assets: [...assets.values()], buyTargets: [...targets.values()] } };
+}
+
+app.get('/api/export', route(async (req, res) => {
+  const data = await readData(req);
+  res.attachment(`token-monitoring-${new Date().toISOString().slice(0, 10)}.json`);
+  res.send(JSON.stringify(data, null, 2));
+}));
+
+app.post('/api/import', route(async (req, res) => {
+  const result = cleanImport(req.body);
+
+  if (result.error) {
+    res.status(400).json({ error: result.error });
+    return;
+  }
+
+  // Reading first makes a broken data file stop the import instead of being replaced.
+  await readData(req);
+  await writeData(req, result.data);
+  res.json({ assets: result.data.assets.length, buyTargets: result.data.buyTargets.length });
+}));
+
 app.get('/api/assets', route(async (req, res) => {
-  const data = await readData();
+  const data = await readData(req);
   res.json({ assets: data.assets });
 }));
 
 app.post('/api/assets', route(async (req, res) => {
-  const data = await readData();
+  const data = await readData(req);
   const baseSymbol = normalizeBaseSymbol(req.body.baseSymbol || req.body.symbol);
 
   if (!baseSymbol) {
@@ -366,12 +458,12 @@ app.post('/api/assets', route(async (req, res) => {
   }
 
   asset.purchases.push(purchaseResult.purchase);
-  await writeData(data);
+  await writeData(req, data);
   res.status(status).json({ asset });
 }));
 
 app.delete('/api/assets/:id', route(async (req, res) => {
-  const data = await readData();
+  const data = await readData(req);
   const nextAssets = data.assets.filter((asset) => asset.id !== req.params.id);
 
   if (nextAssets.length === data.assets.length) {
@@ -380,12 +472,12 @@ app.delete('/api/assets/:id', route(async (req, res) => {
   }
 
   data.assets = nextAssets;
-  await writeData(data);
+  await writeData(req, data);
   res.json({ ok: true });
 }));
 
 app.post('/api/assets/:id/purchases', route(async (req, res) => {
-  const data = await readData();
+  const data = await readData(req);
   const asset = data.assets.find((item) => item.id === req.params.id);
 
   if (!asset) {
@@ -401,12 +493,12 @@ app.post('/api/assets/:id/purchases', route(async (req, res) => {
   }
 
   asset.purchases.push(result.purchase);
-  await writeData(data);
+  await writeData(req, data);
   res.status(201).json({ purchase: result.purchase });
 }));
 
 app.put('/api/assets/:id/purchases/:purchaseId', route(async (req, res) => {
-  const data = await readData();
+  const data = await readData(req);
   const asset = data.assets.find((item) => item.id === req.params.id);
 
   if (!asset) {
@@ -429,12 +521,12 @@ app.put('/api/assets/:id/purchases/:purchaseId', route(async (req, res) => {
   }
 
   asset.purchases[purchaseIndex] = result.purchase;
-  await writeData(data);
+  await writeData(req, data);
   res.json({ purchase: result.purchase });
 }));
 
 app.delete('/api/assets/:id/purchases/:purchaseId', route(async (req, res) => {
-  const data = await readData();
+  const data = await readData(req);
   const asset = data.assets.find((item) => item.id === req.params.id);
 
   if (!asset) {
@@ -450,17 +542,17 @@ app.delete('/api/assets/:id/purchases/:purchaseId', route(async (req, res) => {
   }
 
   asset.purchases = purchases;
-  await writeData(data);
+  await writeData(req, data);
   res.json({ ok: true });
 }));
 
 app.get('/api/buy-targets', route(async (req, res) => {
-  const data = await readData();
+  const data = await readData(req);
   res.json({ buyTargets: data.buyTargets });
 }));
 
 app.post('/api/buy-targets', route(async (req, res) => {
-  const data = await readData();
+  const data = await readData(req);
   const result = cleanBuyTarget(req.body);
 
   if (result.error) {
@@ -480,12 +572,12 @@ app.post('/api/buy-targets', route(async (req, res) => {
     };
   }
 
-  await writeData(data);
+  await writeData(req, data);
   res.status(status).json({ buyTarget: existingIndex === -1 ? result.target : data.buyTargets[existingIndex] });
 }));
 
 app.put('/api/buy-targets/:id', route(async (req, res) => {
-  const data = await readData();
+  const data = await readData(req);
   const targetIndex = data.buyTargets.findIndex((target) => target.id === req.params.id);
 
   if (targetIndex === -1) {
@@ -504,12 +596,12 @@ app.put('/api/buy-targets/:id', route(async (req, res) => {
   }
 
   data.buyTargets[targetIndex] = result.target;
-  await writeData(data);
+  await writeData(req, data);
   res.json({ buyTarget: result.target });
 }));
 
 app.delete('/api/buy-targets/:id', route(async (req, res) => {
-  const data = await readData();
+  const data = await readData(req);
   const nextTargets = data.buyTargets.filter((target) => target.id !== req.params.id);
 
   if (nextTargets.length === data.buyTargets.length) {
@@ -518,7 +610,7 @@ app.delete('/api/buy-targets/:id', route(async (req, res) => {
   }
 
   data.buyTargets = nextTargets;
-  await writeData(data);
+  await writeData(req, data);
   res.json({ ok: true });
 }));
 
@@ -538,7 +630,7 @@ app.get('/api/symbols', route(async (req, res) => {
 }));
 
 app.get('/api/prices', route(async (req, res) => {
-  const data = await readData();
+  const data = await readData(req);
   const symbols = [
     ...data.assets.map((asset) => asset.symbol),
     ...data.buyTargets.map((target) => target.symbol)
@@ -581,7 +673,7 @@ app.get('/api/price', route(async (req, res) => {
 }));
 
 app.get('/api/price-stats', route(async (req, res) => {
-  const data = await readData();
+  const data = await readData(req);
   const period = normalizeStatsPeriod(req.query.period);
   const symbols = data.buyTargets.map((target) => target.symbol);
 
@@ -613,7 +705,15 @@ app.use((error, req, res, next) => {
   res.status(error.status || 500).json({ error: error.message });
 });
 
-app.listen(PORT, async () => {
-  await ensureDataFile();
-  console.log(`Token Monitoring: http://localhost:${PORT}`);
-});
+// Vercel imports the app and serves public/ itself.
+if (!isHosted) {
+  app.listen(PORT, async () => {
+    if (!isCloud) {
+      await ensureDataFile();
+    }
+
+    console.log(`Token Monitoring: http://localhost:${PORT}`);
+  });
+}
+
+export default app;

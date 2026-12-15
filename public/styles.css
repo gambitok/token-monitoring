@@ -592,34 +592,473 @@ td {
   }
 }
 
-@media (max-width: 620px) {
+[hidden] {
+  display: none !important;
+}
+
+a.button {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.button-row {
+  display: flex;
+  gap: 10px;
+}
+
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  padding: 0;
+  cursor: pointer;
+}
+
+.icon-button svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.button:focus-visible,
+.icon-button:focus-visible,
+.tab:focus-visible,
+.view-switch button:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.login-view {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 16px;
+}
+
+.login-form {
+  display: grid;
+  gap: 14px;
+  width: min(380px, 100%);
+  margin: 0;
+  padding: 24px;
+}
+
+.login-form h1 {
+  font-size: 24px;
+}
+
+.login-form p {
+  margin: 0;
+}
+
+/* Phone-only controls. */
+.menu-button,
+.menu-backdrop,
+.form-toggle,
+.list-tools {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  body {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
   .app-shell {
-    width: min(100% - 20px, 1180px);
-    padding-top: 18px;
+    width: 100%;
+    padding: 0 12px calc(32px + env(safe-area-inset-bottom));
   }
 
-  .topbar,
-  .panel-head,
-  .details-tools,
-  .active-targets-head,
-  .target-head {
-    align-items: stretch;
+  .wide-only {
+    display: none;
+  }
+
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    gap: 12px;
+    margin: 0 -12px 12px;
+    padding: calc(8px + env(safe-area-inset-top)) 12px 8px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+  }
+
+  .topbar h1 {
+    flex: 1;
+    font-size: 18px;
+  }
+
+  .menu-button {
+    display: inline-grid;
+  }
+
+  .menu-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: rgba(0, 0, 0, 0.6);
+  }
+
+  .tabs {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 21;
     flex-direction: column;
+    gap: 4px;
+    width: min(270px, 80vw);
+    margin: 0;
+    padding: calc(20px + env(safe-area-inset-top)) 12px 20px;
+    border: 0;
+    border-right: 1px solid var(--border);
+    background: var(--panel);
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition: transform 0.2s, visibility 0.2s;
   }
 
-  .summary-grid,
-  .target-stats-row,
-  .purchase-pnl-row,
-  .asset-form,
-  .purchase-form,
-  .purchase-edit,
-  .target-form,
-  .target-edit,
+  .tabs.open {
+    visibility: visible;
+    transform: none;
+    transition: transform 0.2s;
+  }
+
+  .tab {
+    min-height: 48px;
+    border: 0;
+    border-radius: 8px;
+    padding: 0 14px;
+    font-size: 17px;
+    text-align: left;
+  }
+
+  .tab.active {
+    background: var(--panel-2);
+    color: var(--blue);
+  }
+
+  /* 16px stops iOS from zooming in when a field gets focus. */
+  input,
+  select {
+    height: 44px;
+    font-size: 16px;
+  }
+
+  .button,
+  .button.small {
+    min-height: 44px;
+    font-size: 15px;
+  }
+
+  .panel {
+    margin-top: 12px;
+    padding: 14px 12px;
+  }
+
+  .message {
+    margin: 0;
+  }
+
+  .message:empty {
+    min-height: 0;
+  }
+
+  /* Totals and active signals are the portfolio overview: other sections start with their own content. */
+  .app-shell:not([data-tab="portfolio"]) .summary-grid,
+  .app-shell:not([data-tab="portfolio"]) .active-targets {
+    display: none !important;
+  }
+
+  .summary-grid {
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .metric {
+    padding: 10px 12px;
+  }
+
+  .metric strong {
+    margin-top: 2px;
+    font-size: 17px;
+    overflow-wrap: anywhere;
+  }
+
+  .metric:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .metric:last-child strong {
+    font-size: 22px;
+  }
+
+  .active-targets {
+    margin-bottom: 12px;
+    padding: 12px;
+  }
+
+  .active-targets-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  /* Token and price only: the range is on the Buy Targets screen. */
+  .active-target-card {
+    padding: 6px 8px;
+  }
+
+  .active-target-row.subtle {
+    display: none;
+  }
+
+  .active-target-row strong {
+    font-size: 13px;
+  }
+
+  .form-toggle {
+    display: inline-block;
+  }
+
+  .panel:has(> .panel-head .form-toggle):not(.form-open) > .panel-head {
+    margin-bottom: 0;
+  }
+
+  .panel:has(> .panel-head .form-toggle):not(.form-open) > form {
+    display: none;
+  }
+
+  .asset-form .button,
+  .target-form .button,
+  .purchase-form .button {
+    grid-column: 1 / -1;
+  }
+
+  .target-form label:first-child {
+    grid-column: 1 / -1;
+  }
+
   .targets-grid {
     grid-template-columns: 1fr;
   }
 
-  h1 {
-    font-size: 25px;
+  .target-price {
+    margin: 10px 0;
+  }
+
+  .list-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+
+  .view-switch {
+    display: flex;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .view-switch button {
+    min-height: 42px;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    padding: 0 8px;
+    font-size: 14px;
+  }
+
+  .view-switch button[aria-pressed="true"] {
+    background: var(--panel-2);
+    color: var(--text);
+  }
+
+  .sort-tools {
+    display: flex;
+    gap: 6px;
+  }
+
+  .sort-tools select {
+    width: 104px;
+    font-size: 16px;
+  }
+
+  /* Tables become lists: each row is a small grid built from the same cells. */
+  .table-wrap {
+    overflow: visible;
+  }
+
+  .table-wrap table {
+    display: block;
+    min-width: 0;
+  }
+
+  .table-wrap thead {
+    display: none;
+  }
+
+  .table-wrap tbody,
+  .details-row,
+  .details-row td {
+    display: block;
+  }
+
+  .asset-row,
+  .sell-position-row {
+    position: relative;
+    display: grid;
+    border-bottom: 1px solid var(--border);
+    padding: 11px 0;
+  }
+
+  .asset-row td,
+  .sell-position-row td {
+    border: 0;
+    background: none;
+    padding: 0;
+    font-size: 15px;
+  }
+
+  .table-wrap .cell-token .symbol {
+    font-size: 17px;
+  }
+
+  .table-wrap .cell-token .subtle {
+    display: none;
+  }
+
+  /* The whole row is the Details button. */
+  .cell-toggle {
+    position: absolute;
+    inset: 0;
+  }
+
+  .asset-row .details-toggle {
+    width: 100%;
+    height: 100%;
+    border-color: transparent;
+    background: transparent;
+    color: transparent;
+  }
+
+  .asset-row .symbol::after {
+    content: "▾";
+    margin-left: 6px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .asset-row.open .symbol::after {
+    content: "▴";
+  }
+
+  /* Compact: two lines. An opened asset always shows every number. */
+  [data-list-view="compact"] .asset-row:not(.open),
+  [data-list-view="compact"] .sell-position-row {
+    grid-template-columns: auto auto 1fr;
+    align-items: baseline;
+    gap: 3px 5px;
+  }
+
+  [data-list-view="compact"] .asset-row:not(.open) .cell-extra,
+  [data-list-view="compact"] .sell-position-row .cell-extra {
+    display: none;
+  }
+
+  [data-list-view="compact"] .asset-row:not(.open) .cell-token,
+  [data-list-view="compact"] .sell-position-row .cell-token {
+    grid-area: 1 / 1 / 2 / 3;
+  }
+
+  [data-list-view="compact"] .asset-row:not(.open) .cell-value,
+  [data-list-view="compact"] .sell-position-row .cell-pnl {
+    grid-area: 1 / 3;
+    font-size: 17px;
+    font-weight: 700;
+    text-align: right;
+  }
+
+  [data-list-view="compact"] .asset-row:not(.open) .cell-pnl,
+  [data-list-view="compact"] .sell-position-row .cell-exchange {
+    grid-area: 2 / 3;
+    text-align: right;
+  }
+
+  [data-list-view="compact"] .asset-row:not(.open) :is(.cell-amount, .cell-price),
+  [data-list-view="compact"] .sell-position-row :is(.cell-amount, .cell-price, .cell-exchange) {
+    grid-row: 2;
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  [data-list-view="compact"] .asset-row:not(.open) .cell-price::before,
+  [data-list-view="compact"] .sell-position-row .cell-price::before {
+    content: "× ";
+  }
+
+  /* Detailed: every number with its label. */
+  [data-list-view="detailed"] .asset-row,
+  [data-list-view="detailed"] .sell-position-row,
+  .asset-row.open {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 14px;
+  }
+
+  [data-list-view="detailed"] :is(.asset-row, .sell-position-row) td[data-label]::before,
+  .asset-row.open td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 400;
+  }
+
+  [data-list-view="detailed"] :is(.asset-row, .sell-position-row) .cell-token,
+  .asset-row.open .cell-token {
+    grid-area: 1 / 1;
+    align-self: center;
+  }
+
+  [data-list-view="detailed"] :is(.asset-row, .sell-position-row) .cell-pnl,
+  .asset-row.open .cell-pnl {
+    grid-area: 1 / 2;
+    font-weight: 700;
+  }
+
+  .details {
+    padding: 12px 10px;
+  }
+
+  .purchase-form {
+    margin: 12px 0 16px;
+  }
+
+  .purchase-pnl-row {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .purchase-pnl-row > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tabs {
+    transition: none;
   }
 }

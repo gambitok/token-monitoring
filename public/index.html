@@ -2,17 +2,36 @@
 <html lang="en">
   <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#101214">
     <title>Token Monitoring</title>
     <link rel="stylesheet" href="/styles.css">
   </head>
   <body>
-    <main class="app-shell">
+    <main class="login-view" id="loginView" hidden>
+      <form class="panel login-form" id="loginForm">
+        <h1>Token Monitoring</h1>
+        <p class="subtle">Sign in with the same account as in PDR tests.</p>
+        <label>
+          <span>Email</span>
+          <input name="email" type="email" autocomplete="username" required>
+        </label>
+        <label>
+          <span>Password</span>
+          <input name="password" type="password" autocomplete="current-password" required>
+        </label>
+        <button class="button primary" type="submit">Sign In</button>
+        <p class="message" id="loginMessage" role="alert"></p>
+      </form>
+    </main>
+
+    <main class="app-shell" id="appShell" hidden>
       <header class="topbar">
-        <div>
-          <h1>Token Monitoring</h1>
-        </div>
-        <button class="button primary" id="refreshPrices" type="button">Refresh Prices</button>
+        <button class="icon-button menu-button" id="menuButton" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mainMenu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+        <h1>Token Monitoring</h1>
+        <button class="button primary" id="refreshPrices" type="button" aria-label="Refresh prices">Refresh<span class="wide-only"> Prices</span></button>
       </header>
 
       <section class="summary-grid" aria-label="Portfolio summary">
@@ -38,10 +57,12 @@
         <div class="active-targets-grid" id="activeTargetsGrid"></div>
       </section>
 
-      <nav class="tabs" aria-label="Main sections">
+      <div class="menu-backdrop" id="menuBackdrop" hidden></div>
+      <nav class="tabs" id="mainMenu" aria-label="Main sections">
         <button class="tab active" data-tab="portfolio" type="button">Portfolio</button>
         <button class="tab" data-tab="buyTargets" type="button">Buy Targets</button>
         <button class="tab" data-tab="sellNow" type="button">Sell Now</button>
+        <button class="tab" data-tab="account" type="button">Account</button>
       </nav>
 
       <p class="message" id="message" role="status"></p>
@@ -50,6 +71,7 @@
         <section class="panel">
           <div class="panel-head">
             <h2>Add Purchase</h2>
+            <button class="button small form-toggle" type="button" aria-expanded="false" aria-controls="assetForm">Add</button>
           </div>
           <form class="asset-form" id="assetForm">
             <label>
@@ -83,8 +105,26 @@
             <h2>Assets <small class="subtle">in USDT</small></h2>
             <span id="lastUpdated">-</span>
           </div>
+          <div class="list-tools">
+            <div class="view-switch" role="group" aria-label="List view">
+              <button type="button" data-view="compact">Compact</button>
+              <button type="button" data-view="detailed">Detailed</button>
+            </div>
+            <div class="sort-tools">
+              <select id="sortSelect" aria-label="Sort by">
+                <option value="currentValue">Value</option>
+                <option value="pnl">PnL</option>
+                <option value="invested">Invested</option>
+                <option value="token">Token</option>
+                <option value="amount">Amount</option>
+                <option value="averageEntry">Average Entry</option>
+                <option value="currentPrice">Current Price</option>
+              </select>
+              <button class="icon-button" id="sortDirection" type="button"></button>
+            </div>
+          </div>
           <div class="table-wrap">
-            <table>
+            <table class="asset-table">
               <thead>
                 <tr>
                   <th><button class="sort-button" data-sort="token" type="button">Token <span></span></button></th>
@@ -108,6 +148,7 @@
         <section class="panel">
           <div class="panel-head">
             <h2>Save Buy Target</h2>
+            <button class="button small form-toggle" type="button" aria-expanded="false" aria-controls="targetForm">Add</button>
           </div>
           <form class="target-form" id="targetForm">
             <label>
@@ -150,8 +191,14 @@
           <div class="panel-head">
             <h2>Profitable Positions</h2>
           </div>
+          <div class="list-tools">
+            <div class="view-switch" role="group" aria-label="List view">
+              <button type="button" data-view="compact">Compact</button>
+              <button type="button" data-view="detailed">Detailed</button>
+            </div>
+          </div>
           <div class="table-wrap">
-            <table>
+            <table class="sell-table">
               <thead>
                 <tr>
                   <th>Token</th>
@@ -169,6 +216,28 @@
             </table>
           </div>
           <div class="empty-state" id="emptySellPositions">No profitable positions right now.</div>
+        </section>
+      </section>
+
+      <section class="tab-panel" id="accountPanel">
+        <section class="panel" id="accountSection" hidden>
+          <div class="panel-head">
+            <h2>Account</h2>
+          </div>
+          <p>Signed in as <strong id="accountEmail"></strong></p>
+          <button class="button" id="signOut" type="button">Sign Out</button>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Backup</h2>
+          </div>
+          <p class="subtle">Export saves all purchases and buy targets to a file. Import replaces everything here with the contents of a file.</p>
+          <div class="button-row">
+            <a class="button" href="/api/export" download>Export</a>
+            <button class="button" id="importButton" type="button">Import</button>
+            <input id="importFile" type="file" accept=".json,application/json" hidden>
+          </div>
         </section>
       </section>
     </main>

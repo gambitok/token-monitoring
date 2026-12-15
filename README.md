@@ -1,6 +1,11 @@
 # Token Monitoring
 
-Minimal local portfolio monitor for spot tokens. It stores your data in a JSON file and uses Binance Spot prices for USDT pairs.
+Minimal portfolio monitor for spot tokens. It uses Binance Spot prices for USDT pairs.
+
+It runs in one of two modes:
+
+- **Local**: no login, data in `data/assets.json`.
+- **Online** (Vercel): sign in with email and password, data in Supabase. Works on a phone.
 
 ## Features
 
@@ -13,7 +18,9 @@ Minimal local portfolio monitor for spot tokens. It stores your data in a JSON f
 - Active buy targets shown on the main screen
 - Buy target low/high price range for day, week, month, or year
 - Binance USDT token autocomplete
-- JSON file storage
+- JSON file storage locally, Supabase storage online
+- Phone layout with a menu and a compact or detailed token list
+- Export and import of all data (`Account` tab)
 
 ## Requirements
 
@@ -87,16 +94,19 @@ Buy Signal cards also show the selected period low/high price. The default perio
 
 ## Deployment
 
-This app writes to `data/assets.json`, so it needs a Node hosting option with persistent writable storage.
+The online version runs on Vercel. Login and data use the same Supabase project as PDR tests, so the account is the same too.
 
-Good options:
+1. Supabase → project `pdr-tests` → SQL Editor → paste `supabase/schema.sql` → Run.
+2. vercel.com → Add New → Project → import the GitHub repository. Leave the build settings as they are.
+3. In the same form add two Environment Variables. The values are in `app/config.js` of the PDR project:
+   - `SUPABASE_URL`: the `supabaseUrl` value
+   - `SUPABASE_KEY`: the `supabaseKey` value (publishable key, never the secret one)
+4. Deploy. Every later push to `main` deploys automatically.
+5. Move the data: in the local app `Account` → `Export`, then on the website `Account` → `Import`.
 
-- VPS
-- Render web service with a persistent disk
-- Railway service with a volume
-- Fly.io app with a volume
+The local file and the online account are separate copies and do not sync. There is no sign-up form: anyone with an account in that Supabase project can sign in, but sees only their own portfolio.
 
-Avoid plain static hosting or serverless-only deployments unless you replace JSON file storage with a database or object storage.
+To run the online mode on the PC, set the same two variables before `npm start`.
 
 ## Notes
 

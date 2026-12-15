@@ -6,7 +6,7 @@ $url = "http://localhost:$port"
 
 function Test-Server {
   try {
-    Invoke-WebRequest "$url/api/assets" -UseBasicParsing -TimeoutSec 2 | Out-Null
+    Invoke-WebRequest "$url/api/session" -UseBasicParsing -TimeoutSec 2 | Out-Null
     return $true
   } catch {
     return $false
